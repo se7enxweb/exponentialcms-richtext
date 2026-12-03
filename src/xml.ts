@@ -46,6 +46,9 @@ export function decodeEntities(text: string): string {
 
 const NAME = /^[A-Za-z_][\w.:-]*/;
 
+/** The deepest nesting read: the tree and its renderers recurse, so a hostile document cannot exhaust the stack. */
+export const MAX_DEPTH = 256;
+
 /** Parses a document (or a fragment with one root); returns the root element. */
 export function parseXml(xml: string): XmlElement {
   const root: XmlElement = { type: 'element', name: '#document', attributes: {}, children: [] };
@@ -99,7 +102,8 @@ export function parseXml(xml: string): XmlElement {
       let j = lt + 1;
       const nameMatch = NAME.exec(xml.slice(j));
       if (!nameMatch) throw new XmlParseError('not a tag name', lt);
-      const element: XmlElement = { type: 'element', name: nameMatch[0], attributes: {}, children: [] };
+      // no prototype: an attribute named __proto__ is an attribute like any other
+      const element: XmlElement = { type: 'element', name: nameMatch[0], attributes: Object.create(null) as Record<string, string>, children: [] };
       j += nameMatch[0].length;
       for (;;) {
         while (j < xml.length && /\s/.test(xml.charAt(j))) j++;
@@ -110,6 +114,9 @@ export function parseXml(xml: string): XmlElement {
         }
         if (xml.charAt(j) === '>') {
           top().children.push(element);
+          if (stack.length > MAX_DEPTH) {
+            throw new XmlParseError(`nested deeper than ${MAX_DEPTH} elements`, lt);
+          }
           stack.push(element);
           i = j + 1;
           break;

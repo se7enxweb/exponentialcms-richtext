@@ -75,7 +75,22 @@ test('the XML reader refuses what it does not read', () => {
   assert.throws(() => parseXml('<a><b></a>'), XmlParseError);
   assert.throws(() => parseXml('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><a>&e;</a>'), XmlParseError);
   assert.throws(() => parseXml('<a>'), XmlParseError);
-  assert.deepEqual(parseXml('<a x=\'1\' y="&#65;&#x42;"><![CDATA[<raw>]]><!-- c --></a>'), {
-    type: 'element', name: 'a', attributes: { x: '1', y: 'AB' }, children: [{ type: 'text', value: '<raw>' }],
-  });
+  const parsed = parseXml('<a x=\'1\' y="&#65;&#x42;"><![CDATA[<raw>]]><!-- c --></a>');
+  assert.deepEqual({ ...parsed.attributes }, { x: '1', y: 'AB' });
+  assert.deepEqual(parsed.children, [{ type: 'text', value: '<raw>' }]);
+});
+
+test('review fixes: block custom tags, backslash hosts, depth, markdown escapes, __proto__', () => {
+  const doc = parseRichText('<section><paragraph>Before<custom name="factbox"><paragraph>Inside</paragraph></custom>After <custom name="u">x</custom></paragraph></section>');
+  assert.deepEqual(doc.children.map((b) => b.type), ['paragraph', 'custom', 'paragraph']);
+  assert.equal(toHtml(doc), '<p>Before</p>\n<div data-custom="factbox"><p>Inside</p></div>\n<p>After <span data-custom="u">x</span></p>');
+  assert.equal(safeHref('\\/evil.example.com'), null);
+  assert.equal(safeHref('\\\\evil.example.com'), null);
+  assert.throws(() => parseXml('<a>'.repeat(300) + '</a>'.repeat(300)), XmlParseError);
+  assert.doesNotThrow(() => parseXml('<a>'.repeat(200) + '</a>'.repeat(200)));
+  const md = toMarkdown(parseRichText('<section><paragraph>see!<link href="/p">pic</link></paragraph><paragraph>- not a list</paragraph><paragraph>1. not a number</paragraph></section>'));
+  assert.match(md, /see\\!\[pic\]\(\/p\)/);
+  assert.match(md, /^\\- not a list$/m);
+  assert.match(md, /^1\\\. not a number$/m);
+  assert.equal(parseXml('<a __proto__="x" />').attributes['__proto__'], 'x');
 });

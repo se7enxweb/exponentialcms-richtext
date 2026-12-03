@@ -70,6 +70,13 @@ function int(value: string | undefined): number | undefined {
   return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined;
 }
 
+/** The block elements a custom tag may hold: such a tag is a block (a factbox), else it is inline. */
+const BLOCK = new Set(['paragraph', 'section', 'header', 'ol', 'ul', 'table', 'literal', 'embed']);
+
+function holdsBlocks(element: XmlElement): boolean {
+  return element.children.some((c) => c.type === 'element' && BLOCK.has(c.name));
+}
+
 function textOf(nodes: XmlNode[]): string {
   return nodes.map((n) => (n.type === 'text' ? n.value : textOf(n.children))).join('');
 }
@@ -179,7 +186,7 @@ function blocks(nodes: XmlNode[], depth: number): Block[] {
         const parts: XmlNode[][] = [[]];
         const inner: Block[] = [];
         for (const child of node.children) {
-          if (child.type === 'element' && !INLINE.has(child.name) && child.name !== 'custom') {
+          if (child.type === 'element' && !INLINE.has(child.name) && (child.name !== 'custom' || holdsBlocks(child))) {
             inner.push(...blocks([child], depth));
             parts.push([]);
           } else {

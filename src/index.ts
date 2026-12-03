@@ -9,5 +9,5 @@ export { parseRichText } from './tree.js';
 export type { Block, EmbedAttributes, Inline, LinkAttributes, RichTextDocument, TableCell } from './tree.js';
 export { escapeHtml, safeHref, toHtml, toMarkdown, toText } from './render.js';
 export type { RenderOptions } from './render.js';
-export { decodeEntities, parseXml, XmlParseError } from './xml.js';
+export { decodeEntities, MAX_DEPTH, parseXml, XmlParseError } from './xml.js';
 export type { XmlElement, XmlNode, XmlText } from './xml.js';

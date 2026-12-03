@@ -30,7 +30,8 @@ export function safeHref(href: string | null | undefined): string | null {
   // control characters and spaces inside the scheme hide javascript: from naive checks; browsers drop them
   // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed here
   const probe = trimmed.replace(/[\u0000- \u007f]+/g, '').toLowerCase();
-  if (probe.startsWith('//') || probe.startsWith('\\\\') || probe.startsWith('/\\')) {
+  // browsers read a backslash as a slash: \\host and \/host are other hosts
+  if (probe.replace(/\\/g, '/').startsWith('//')) {
     return null;
   }
   const scheme = /^([a-z][a-z0-9+.-]*):/.exec(probe);
@@ -187,7 +188,10 @@ export function toText(document: RichTextDocument): string {
 }
 
 function escapeMarkdown(text: string): string {
-  return text.replace(/([\\`*_[\]<>#|])/g, '\\$1');
+  return text
+    .replace(/([\\`*_[\]<>#|!~])/g, '\\$1')
+    // a line that starts like a list, a quote or a heading underline
+    .replace(/^(\s*)([-+=]|\d+[.)])(?=\s|$)/gm, (_m, space: string, marker: string) => `${space}${marker.replace(/([-+=.)])/, '\\$1')}`);
 }
 
 function inlineMarkdown(nodes: Inline[], options: RenderOptions): string {
