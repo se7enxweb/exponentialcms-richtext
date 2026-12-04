@@ -1,12 +1,14 @@
 # @exponentialcms/richtext
 
-[![CI](https://github.com/se7enxweb/exponentialcms-richtext/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-richtext/actions/workflows/ci.yml) [![License: GPL-2.0-or-later OR LGPL-2.1-or-later OR MIT](https://img.shields.io/badge/license-GPL--2.0--or--later%20OR%20LGPL--2.1--or--later%20OR%20MIT-blue)](LICENSE)
+[![CI](https://github.com/se7enxweb/exponentialcms-richtext/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-richtext/actions/workflows/ci.yml) [![License: GPL-2.0-or-later OR LGPL-2.1-or-later OR MIT](https://img.shields.io/badge/license-GPL--2.0--or--later%20OR%20LGPL--2.1--or--later%20OR%20MIT-blue)](LICENSE) ![npm: not published yet](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)
 
 The rich text of [Exponential](https://github.com/se7enxweb/exponential) (the datatype `ezxmltext`) as a typed tree,
 and renderers to safe HTML, Markdown and plain text, with your own links, embeds and custom tags. No dependencies, no
 DOM: Node.js 20+, browsers, edge runtimes, React Native.
 
 > Status: 1.0.0, not published to npm yet. Install from GitHub until then (see [installation](docs/installation.md)).
+
+> New here? The [5-minute Hello World](https://github.com/se7enxweb/create-exponentialcms/blob/main/docs/getting-started.md) runs Exponential 6 in a container and puts a typed query on a page.
 
 ## 30-second quick start
 
