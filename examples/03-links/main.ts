@@ -35,6 +35,17 @@ assert.deepEqual(seen.find((l) => l.nodeId === 60), { nodeId: 60, anchor: 'price
 const hostile = toHtml(doc, { resolveLink: () => 'javascript:alert(1)' });
 assert.doesNotMatch(hostile, /javascript/);
 
+// the GraphQL API lists the address of every link: body { xml links { urlId nodeId objectId href anchor } }
+const answered = [
+  { urlId: 296, href: 'https://shop.example.com/' },
+  { nodeId: 60, href: '/prices#prices', anchor: 'prices' },
+  { objectId: 58, href: null }, // the reader may not read it: text only
+];
+const fromApi = toHtml(doc, { links: answered });
+assert.match(fromApi, /<a href="https:\/\/shop.example.com\/" target="_blank" rel="noopener noreferrer">the shop<\/a>/);
+assert.match(fromApi, /<a href="\/prices#prices">the prices<\/a>/);
+assert.doesNotMatch(fromApi, /about us<\/a>/);
+
 // Markdown uses the same resolver
 const md = toMarkdown(doc, { resolveLink });
 assert.match(md, /\[the prices\]\(\/node\/60#prices\)/);

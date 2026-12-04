@@ -1,7 +1,8 @@
 /**
  * Renders the tree to HTML, plain text or Markdown. Every text and attribute is escaped; addresses are kept only
  * with a safe scheme (http, https, mailto, tel, a path or an anchor). Links that point into the site (url_id,
- * node_id, object_id) and embeds need a resolver of yours: without one a link keeps its text, an embed is left out.
+ * node_id, object_id) take their address from `links` (the field `links` of RichText in GraphQL) or from a resolver
+ * of yours; embeds need a renderer of yours. Without either a link keeps its text, an embed is left out.
  */
 
 import type { Block, EmbedAttributes, Inline, LinkAttributes, RichTextDocument } from './tree.js';
@@ -28,12 +29,99 @@ import type { Block, EmbedAttributes, Inline, LinkAttributes, RichTextDocument }
 export interface RenderOptions {
   /** The address of a link (href is used as it is when there is none). null: render the text without a link. */
   resolveLink?: (attributes: LinkAttributes) => string | null | undefined;
+  /**
+   * The links of the field as the GraphQL API answers them (`links { urlId nodeId objectId nodeRemoteId
+   * objectRemoteId href anchor }` of RichText): a link whose `resolveLink` returns undefined (or with no
+   * `resolveLink`) takes its address from here, see {@link hrefFromLinks}.
+   */
+  links?: readonly RichTextLink[] | null | undefined;
   /** HTML of an embedded object (already escaped by you); null: nothing. */
   renderEmbed?: (attributes: EmbedAttributes, inline: boolean) => string | null | undefined;
   /** HTML of a custom tag (its children rendered); default: a div or span with data-custom="<name>". */
   renderCustom?: (name: string, attributes: Record<string, string>, childrenHtml: string, inline: boolean) => string;
   /** Added to every heading level (1: h1 becomes h2), at most h6. */
   headingOffset?: number;
+}
+
+/**
+ * A link of a rich text as the GraphQL API lists it (the type `RichTextLink`, the field `links` of `RichText`): the ids
+ * the stored XML names and `href`, the address the site itself links to, resolved by the server with the reader's
+ * rights (null when the reader may not read the content or the address is unsafe). Every field is optional, so a
+ * query may ask for only some of them.
+ *
+ * @example
+ * ```ts
+ * import type { RichTextLink } from '@exponentialcms/richtext';
+ *
+ * const links: RichTextLink[] = [
+ *   { urlId: 12, url: 'https://exponential.earth/', href: 'https://exponential.earth/' },
+ *   { nodeId: 58, objectId: 57, href: 'https://example.com/about/company' },
+ * ];
+ * ```
+ */
+export interface RichTextLink {
+  urlId?: number | null;
+  url?: string | null;
+  nodeId?: number | null;
+  objectId?: number | null;
+  nodeRemoteId?: string | null;
+  objectRemoteId?: string | null;
+  href?: string | null;
+  anchor?: string | null;
+}
+
+/**
+ * The address of a link from the list of the GraphQL API (`RichText.links`), found by what the link names, in the
+ * order the server resolves it: `urlId`, `nodeId`, `objectId`, `nodeRemoteId`, `objectRemoteId`. An entry with the
+ * same anchor is preferred; the anchor the server added to the address of another entry is taken off (the renderers
+ * add the link's own). Returns `undefined` when no entry names the link (the renderers then use the link's `href`),
+ * and `null` when the entry has no address (the reader may not read the content, or it is unsafe): the renderers
+ * then render the text without a link. The address is not checked here; the renderers pass it through
+ * {@link safeHref}.
+ *
+ * @param attributes - The attributes of the link (a `link` node of the tree).
+ * @param links - The list of the GraphQL answer.
+ *
+ * @example
+ * ```ts
+ * import { hrefFromLinks } from '@exponentialcms/richtext';
+ *
+ * const links = [{ urlId: 12, href: 'https://exponential.earth/' }, { nodeId: 58, href: '/about/company' }];
+ * hrefFromLinks({ urlId: 12 }, links);   // 'https://exponential.earth/'
+ * hrefFromLinks({ nodeId: 58 }, links);  // '/about/company'
+ * hrefFromLinks({ nodeId: 99 }, links);  // undefined
+ * ```
+ */
+export function hrefFromLinks(attributes: LinkAttributes, links: readonly RichTextLink[] | null | undefined): string | null | undefined {
+  if (!links || links.length === 0) {
+    return undefined;
+  }
+  let matches: (link: RichTextLink) => boolean;
+  if (attributes.urlId !== undefined) {
+    matches = (link) => link.urlId === attributes.urlId;
+  } else if (attributes.nodeId !== undefined) {
+    matches = (link) => link.nodeId === attributes.nodeId;
+  } else if (attributes.objectId !== undefined) {
+    matches = (link) => link.objectId === attributes.objectId;
+  } else if (attributes.nodeRemoteId !== undefined) {
+    matches = (link) => link.nodeRemoteId === attributes.nodeRemoteId;
+  } else if (attributes.objectRemoteId !== undefined) {
+    matches = (link) => link.objectRemoteId === attributes.objectRemoteId;
+  } else {
+    return undefined;
+  }
+  const candidates = links.filter((link) => link !== null && typeof link === 'object' && matches(link));
+  const anchor = attributes.anchor ?? null;
+  const entry = candidates.find((link) => (link.anchor ?? null) === anchor) ?? candidates[0];
+  if (!entry) {
+    return undefined;
+  }
+  const href = typeof entry.href === 'string' && entry.href !== '' ? entry.href : null;
+  if (href === null) {
+    return null;
+  }
+  // the server added the entry's own anchor: the renderers add the anchor of this link
+  return entry.anchor && href.endsWith(`#${entry.anchor}`) ? href.slice(0, -(entry.anchor.length + 1)) : href;
 }
 
 /**
@@ -98,7 +186,10 @@ function markdownDestination(href: string): string {
 }
 
 function linkHref(attributes: LinkAttributes, options: RenderOptions): string | null {
-  const resolved = options.resolveLink ? options.resolveLink(attributes) : undefined;
+  let resolved = options.resolveLink ? options.resolveLink(attributes) : undefined;
+  if (resolved === undefined) {
+    resolved = hrefFromLinks(attributes, options.links);
+  }
   const href = resolved === undefined ? (attributes.href ?? null) : resolved;
   if (href === null) {
     return null;
@@ -360,7 +451,7 @@ function blockMarkdown(nodes: Block[], options: RenderOptions, indent = ''): str
  * apply as in HTML.
  *
  * @param document - The tree.
- * @param options - `resolveLink`, `headingOffset`.
+ * @param options - `resolveLink`, `links`, `headingOffset`.
  *
  * @example
  * ```ts

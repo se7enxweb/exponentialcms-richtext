@@ -23,7 +23,8 @@ import { parseRichText, toHtml, toMarkdown, toText } from '@exponentialcms/richt
 const tree = parseRichText(article.body.xml);
 
 const html = toHtml(tree, {
-  resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),  // links into the site
+  links: article.body.links,                                                // body { xml links { urlId nodeId objectId href anchor } }
+  resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),  // or your own addresses for links into the site
   headingOffset: 1,                                                         // the page has its own h1
 });
 const markdown = toMarkdown(tree);
@@ -39,8 +40,11 @@ No site at hand? `npm run build && npm run examples` runs 13 examples on sample 
 - **Nothing lost**: an element the tree does not know is kept as a `custom` node with its attributes.
 - **Safe HTML**: every text and attribute escaped, a fixed set of elements and attributes, link addresses filtered
   (`http`, `https`, `mailto`, `tel`, paths; `javascript:` never, even hidden by control characters).
-- **Your links and embeds**: a link resolver for node, object and URL-table links; your markup for embedded objects
-  and custom tags.
+- **Working links from the API**: pass `links` (the field `links` of `RichText` in GraphQL, Exponential 6.0.15 and
+  later) and URL-table, node and object links get the address the site itself links to, resolved by the server
+  with the reader's rights (`hrefFromLinks`).
+- **Your links and embeds**: a link resolver for node, object and URL-table links (it wins over `links`); your markup
+  for embedded objects and custom tags.
 - **Markdown** (CommonMark with pipe tables) with escaping, for editors, search and AI tools.
 - **Plain text** for excerpts, meta descriptions and search indexes.
 - **A safe XML reader**: no DTD, no external entities, bounded nesting (256), typed `XmlParseError` with a position.

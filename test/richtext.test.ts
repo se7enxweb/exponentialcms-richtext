@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRichText, parseXml, safeHref, toHtml, toMarkdown, toText, XmlParseError } from '../src/index.js';
+import { hrefFromLinks, parseRichText, parseXml, safeHref, toHtml, toMarkdown, toText, XmlParseError, type RichTextLink } from '../src/index.js';
 
 const NS = 'xmlns:image="http://ez.no/namespaces/ezpublish3/image/" xmlns:xhtml="http://ez.no/namespaces/ezpublish3/xhtml/" xmlns:custom="http://ez.no/namespaces/ezpublish3/custom/"';
 
@@ -101,4 +101,45 @@ test('toMarkdown encodes parentheses, angle brackets and whitespace in link addr
   // a ) can no longer end the link early: the destination is one token without ( ) < > or spaces
   const destination = /\]\(([^)]*)\)$/.exec(md)?.[1] ?? '';
   assert.doesNotMatch(destination, /[()<>\s]/);
+});
+
+// the field links of RichText as the GraphQL API answers it for `stored` plus a few more links
+const answered: RichTextLink[] = [
+  { urlId: 296, url: 'https://exponential.earth/?a=1&b=2', nodeId: null, objectId: null, href: 'https://exponential.earth/?a=1&b=2', anchor: null },
+  { urlId: null, url: null, nodeId: 60, objectId: 59, nodeRemoteId: 'node-60', objectRemoteId: 'object-59', href: 'https://example.com/en/news', anchor: null },
+  { nodeId: 60, objectId: 59, href: 'https://example.com/en/news#team', anchor: 'team' },
+  { nodeId: 77, href: null },
+  { objectId: 59, nodeId: 60, href: 'https://example.com/en/news' },
+  { urlId: 5, url: null, href: null },
+  { objectRemoteId: 'object-99', href: 'javascript:alert(1)' },
+];
+
+test('hrefFromLinks finds the address of a link in the GraphQL list', () => {
+  assert.equal(hrefFromLinks({ urlId: 296 }, answered), 'https://exponential.earth/?a=1&b=2');
+  assert.equal(hrefFromLinks({ nodeId: 60 }, answered), 'https://example.com/en/news');
+  assert.equal(hrefFromLinks({ nodeId: 60, anchor: 'team' }, answered), 'https://example.com/en/news', 'the server anchor is taken off; the renderer adds the link\'s own');
+  assert.equal(hrefFromLinks({ nodeId: 60, anchor: 'other' }, answered), 'https://example.com/en/news');
+  assert.equal(hrefFromLinks({ objectId: 59 }, answered), 'https://example.com/en/news');
+  assert.equal(hrefFromLinks({ nodeRemoteId: 'node-60' }, answered), 'https://example.com/en/news');
+  assert.equal(hrefFromLinks({ nodeId: 77 }, answered), null, 'the reader may not read it: no link');
+  assert.equal(hrefFromLinks({ urlId: 5 }, answered), null, 'an unsafe address: no link');
+  assert.equal(hrefFromLinks({ nodeId: 1234 }, answered), undefined, 'not listed');
+  assert.equal(hrefFromLinks({ href: '/x' }, answered), undefined, 'a link without ids is not looked up');
+  assert.equal(hrefFromLinks({ urlId: 296 }, null), undefined);
+  assert.equal(hrefFromLinks({ urlId: 296 }, []), undefined);
+  assert.equal(hrefFromLinks({ urlId: 296, nodeId: 77 }, answered), 'https://exponential.earth/?a=1&b=2', 'url_id first, as the server');
+});
+
+test('toHtml and toMarkdown take link addresses from links when no resolveLink gives one', () => {
+  const doc = parseRichText(`<section ${NS}><paragraph><link url_id="296">site</link> <link node_id="60" anchor_name="team">team</link> <link node_id="77">secret</link> <link object_remote_id="object-99">bad</link> <link node_id="1234">unknown</link> <link href="/plain">plain</link></paragraph></section>`);
+  const html = toHtml(doc, { links: answered });
+  assert.equal(html, '<p><a href="https://exponential.earth/?a=1&amp;b=2">site</a> <a href="https://example.com/en/news#team">team</a> secret bad unknown <a href="/plain">plain</a></p>');
+  assert.equal(
+    toHtml(doc, { links: answered, resolveLink: (l) => (l.nodeId === 60 ? '/news' : undefined) }),
+    '<p><a href="https://exponential.earth/?a=1&amp;b=2">site</a> <a href="/news#team">team</a> secret bad unknown <a href="/plain">plain</a></p>',
+    'resolveLink wins; undefined falls back to links',
+  );
+  assert.equal(toHtml(doc, { links: answered, resolveLink: (l) => (l.urlId ? null : undefined) }).startsWith('<p>site '), true, 'null from resolveLink: no link');
+  assert.equal(toMarkdown(doc, { links: answered }), '[site](https://exponential.earth/?a=1&b=2) [team](https://example.com/en/news#team) secret bad unknown [plain](/plain)');
+  assert.equal(toHtml(doc), '<p>site team secret bad unknown <a href="/plain">plain</a></p>', 'without links nothing changes');
 });

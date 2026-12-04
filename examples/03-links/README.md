@@ -13,6 +13,6 @@ npm run build && npm run examples -- 03
 | `undefined` (or no resolver) | the stored `href`, if any and safe |
 | `null` | no `<a>`: the text only |
 
-Links into the site (`url_id`, `node_id`, `object_id` and the remote ids) carry no address in the XML: only your
-resolver can turn them into one. `target="_blank"` (and no other target) is kept, always with
+Links into the site (`url_id`, `node_id`, `object_id` and the remote ids) carry no address in the XML: your resolver,
+or `links` (the field `links` of `RichText` in GraphQL, with the addresses the server resolved), turns them into one. `target="_blank"` (and no other target) is kept, always with
 `rel="noopener noreferrer"`.

@@ -18,8 +18,8 @@ toText(tree);      // 'A b & c'
 
 | Output | For | Options |
 |---|---|---|
-| `toHtml` | web pages, e-mails, previews | `resolveLink`, `renderEmbed`, `renderCustom`, `headingOffset` |
-| `toMarkdown` | editors, search indexes, AI tools, chat messages, Git-based sites | `resolveLink`, `headingOffset` |
+| `toHtml` | web pages, e-mails, previews | `resolveLink`, `links`, `renderEmbed`, `renderCustom`, `headingOffset` |
+| `toMarkdown` | editors, search indexes, AI tools, chat messages, Git-based sites | `resolveLink`, `links`, `headingOffset` |
 | `toText` | meta descriptions, excerpts, notifications, plain-text e-mail, search | none |
 | your own walk of the tree | React/Vue/Svelte components, native apps, PDFs | your own |
 
@@ -48,13 +48,18 @@ nothing still leaves its `\n` separator (two newlines between its neighbours), w
 ### Links
 
 1. If `resolveLink` is given, it is called with the link's `LinkAttributes`.
-2. Its result: a string is the address; `null` means "no link, text only"; `undefined` means "use `href`".
-3. Without a resolver, or on `undefined`: the stored `href`, or no link when there is none (`url_id`, `node_id` and
-   `object_id` links carry no `href`).
-4. When the link has an `anchor` and the address has no `#`, `#anchor` is appended.
-5. The address must pass `safeHref`; otherwise no link, text only. This applies to your resolver's result too.
-6. `target="_blank"` is written with `rel="noopener noreferrer"`; other targets are dropped.
-7. `title` is written when present. `className` is not.
+2. Its result: a string is the address; `null` means "no link, text only"; `undefined` means "look further".
+3. Without a resolver, or on `undefined`: when `links` is given (the field `links` of `RichText` in GraphQL), the
+   entry that names the link (`hrefFromLinks`: by `urlId`, `nodeId`, `objectId`, `nodeRemoteId`, `objectRemoteId`,
+   an entry with the same anchor first) gives its `href`; an entry with `href: null` (the reader may not read the
+   content, or the address is unsafe) means "no link, text only".
+4. Otherwise the stored `href`, or no link when there is none (`url_id`, `node_id` and `object_id` links carry no
+   `href`).
+5. When the link has an `anchor` and the address has no `#`, `#anchor` is appended.
+6. The address must pass `safeHref`; otherwise no link, text only. This applies to your resolver's result and to the
+   addresses of `links` too.
+7. `target="_blank"` is written with `rel="noopener noreferrer"`; other targets are dropped.
+8. `title` is written when present. `className` is not.
 
 ### renderEmbed and renderCustom
 
