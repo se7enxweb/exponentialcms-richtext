@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/richtext",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "The rich text of Exponential CMS (ezxmltext) as a typed tree: parse the stored XML, render it to HTML, plain text or Markdown, with your own links and embeds.",
   "keywords": ["exponential", "exponential-cms", "richtext", "ezxmltext", "xml", "markdown", "typescript"],
   "homepage": "https://github.com/se7enxweb/exponentialcms-richtext#readme",

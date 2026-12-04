@@ -3,7 +3,7 @@
 The rich text of [Exponential](https://github.com/se7enxweb/exponential) (the datatype ezxmltext) as a typed tree, and
 renderers to HTML, plain text and Markdown. No dependency; Node 20+, browsers, edge runtimes.
 
-> Status: 0.1.0, not published yet.
+> Status: 1.0.0, not published yet.
 
 The GraphQL API answers a rich text field as `RichText { html text xml excerpt }`. `html` is rendered by the site's
 templates and is the easiest choice for a page. Ask for `xml` when the front end renders the text itself: its own
