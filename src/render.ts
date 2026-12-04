@@ -89,6 +89,14 @@ export function safeHref(href: string | null | undefined): string | null {
   return ['http', 'https', 'mailto', 'tel'].includes(scheme[1] ?? '') ? trimmed : null;
 }
 
+/**
+ * A link address as a Markdown link destination: parentheses, angle brackets and whitespace are percent-encoded, so
+ * no address can end the link early or open an autolink (encodeURIComponent alone leaves `(` and `)` as they are).
+ */
+function markdownDestination(href: string): string {
+  return href.replace(/[()<>\s]/g, (c) => (/[()<>]/.test(c) ? `%${c.charCodeAt(0).toString(16).toUpperCase()}` : encodeURIComponent(c)));
+}
+
 function linkHref(attributes: LinkAttributes, options: RenderOptions): string | null {
   const resolved = options.resolveLink ? options.resolveLink(attributes) : undefined;
   const href = resolved === undefined ? (attributes.href ?? null) : resolved;
@@ -289,7 +297,7 @@ function inlineMarkdown(nodes: Inline[], options: RenderOptions): string {
         case 'link': {
           const inner = inlineMarkdown(node.children, options);
           const href = linkHref(node.attributes, options);
-          return href === null ? inner : `[${inner}](${href.replace(/[()\s]/g, encodeURIComponent)})`;
+          return href === null ? inner : `[${inner}](${markdownDestination(href)})`;
         }
         case 'anchor':
         case 'embed':

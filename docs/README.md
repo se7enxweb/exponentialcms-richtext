@@ -45,7 +45,7 @@ console.log(toHtml(parseRichText('<section><paragraph>Hello <strong>world</stron
 | Page | What it covers |
 |---|---|
 | [tree-reference.md](tree-reference.md) | every stored element, its tree node and its output in each renderer |
-| [renderers.md](renderers.md) | exactly what `toHtml`, `toMarkdown` and `toText` write; known limits; your own renderer |
+| [renderers.md](renderers.md) | exactly what `toHtml`, `toMarkdown` and `toText` write; what Markdown leaves out; your own renderer |
 | [stored-format.md](stored-format.md) | the XML Exponential stores |
 
 ### Reference

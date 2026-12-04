@@ -84,11 +84,11 @@ Blocks are parted by an empty line; blocks that would be empty are dropped.
 `~`. A line that starts with `-`, `+`, `=` or a number followed by `.` or `)` and then a space gets its marker escaped
 (`\- `, `1\. `), so it does not become a list or a heading underline.
 
-### Known limits of the Markdown output
+Link addresses are written as one Markdown destination: `(`, `)`, `<`, `>` and whitespace are percent-encoded
+(`/wiki/Foo_(bar)` becomes `/wiki/Foo_%28bar%29`), so no address can end a link early.
 
-- **Parentheses in link addresses** are passed through `encodeURIComponent`, which leaves `(` and `)` unchanged, so an
-  address with a `)` ends the link early in a CommonMark renderer (the rest shows as text). Spaces are encoded.
-  Resolve such addresses to an encoded form in `resolveLink` if your site has them.
+### What the Markdown output leaves out
+
 - Link titles, anchors (`<a id>`), alignment and table captions have no Markdown form and are dropped.
 - A table's first row is always the header row, whether or not its cells are `<th>`. Cells holding several blocks
   are joined with spaces; `colspan` is not represented.

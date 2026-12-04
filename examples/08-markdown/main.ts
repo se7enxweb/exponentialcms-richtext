@@ -24,7 +24,8 @@ assert.equal(escaped, '\\<script\\>alert(1)\\</script\\> and \\*stars\\* and \\[
 const fenced = toMarkdown(parseRichText('<section><literal>```\nrm -rf\n```</literal></section>'));
 assert.equal(fenced.split('\n').filter((line) => line === '```').length, 2);
 
-// whitespace in a link address is percent-encoded; parentheses are passed to encodeURIComponent, which leaves them
-// as they are (see docs/renderers.md, "Known limits")
+// whitespace, parentheses and angle brackets in a link address are percent-encoded: no address ends a link early
 const link = toMarkdown(parseRichText('<section><paragraph><link href="/a b">x</link></paragraph></section>'));
 assert.equal(link, '[x](/a%20b)');
+const wiki = toMarkdown(parseRichText('<section><paragraph><link href="/wiki/Foo_(bar)">x</link></paragraph></section>'));
+assert.equal(wiki, '[x](/wiki/Foo_%28bar%29)');

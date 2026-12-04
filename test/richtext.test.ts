@@ -94,3 +94,11 @@ test('review fixes: block custom tags, backslash hosts, depth, markdown escapes,
   assert.match(md, /^1\\\. not a number$/m);
   assert.equal(parseXml('<a __proto__="x" />').attributes['__proto__'], 'x');
 });
+
+test('toMarkdown encodes parentheses, angle brackets and whitespace in link addresses', () => {
+  const md = toMarkdown(parseRichText('<section><paragraph><link href="/wiki/Foo_(bar) <x> y">x</link></paragraph></section>'));
+  assert.equal(md, '[x](/wiki/Foo_%28bar%29%20%3Cx%3E%20y)');
+  // a ) can no longer end the link early: the destination is one token without ( ) < > or spaces
+  const destination = /\]\(([^)]*)\)$/.exec(md)?.[1] ?? '';
+  assert.doesNotMatch(destination, /[()<>\s]/);
+});

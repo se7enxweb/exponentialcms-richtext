@@ -2,6 +2,8 @@
 
 ## 1.0.0 (not released yet)
 
+- Updated: `toMarkdown()` percent-encodes `(`, `)`, `<`, `>` and whitespace in link addresses, so an address with a
+  `)` no longer ends the link early.
 - Updated: documentation: a guide per topic (getting started, installation, configuration, authentication, errors,
   caching, SSR/SSG/edge, languages, testing, security, performance, troubleshooting, FAQ, upgrading, maintainers,
   glossary), an element reference and a renderer reference, an API reference generated from TSDoc with an example
