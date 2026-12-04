@@ -6,6 +6,23 @@
 
 import { parseXml, type XmlElement, type XmlNode } from './xml.js';
 
+/**
+ * A node inside a paragraph, heading or link: `text`, `strong` (also from `<bold>`), `emphasis` (also from
+ * `<emphasize>` and `<italic>`), `link`, `anchor`, `break` (between the `<line>`s of a paragraph), an inline `embed`
+ * (`<embed-inline>`), or an inline `custom` tag (a custom tag, or any element the tree has no node for, with its
+ * attributes kept).
+ *
+ * @example
+ * ```ts
+ * import type { Inline } from '@exponentialcms/richtext';
+ *
+ * function plain(nodes: Inline[]): string {
+ *   return nodes
+ *     .map((n) => (n.type === 'text' ? n.value : n.type === 'break' ? ' ' : 'children' in n ? plain(n.children) : ''))
+ *     .join('');
+ * }
+ * ```
+ */
 export type Inline =
   | { type: 'text'; value: string }
   | { type: 'strong'; children: Inline[] }
@@ -16,6 +33,25 @@ export type Inline =
   | { type: 'embed'; inline: true; attributes: EmbedAttributes }
   | { type: 'custom'; name: string; inline: true; attributes: Record<string, string>; children: Inline[] };
 
+/**
+ * The attributes of a link, as the stored XML has them, ready for your link resolver: `href` (an address),
+ * `urlId` (`url_id`, an entry of the site's URL table), `nodeId`, `objectId`, `objectRemoteId`, `nodeRemoteId`,
+ * `anchor` (`anchor_name`), `target`, `title` (`title` or `xhtml:title`), `className` (`class`). Only attributes
+ * present and not empty are set; ids are numbers only when the stored value is all digits.
+ *
+ * @example
+ * ```ts
+ * import { toHtml, type LinkAttributes } from '@exponentialcms/richtext';
+ *
+ * declare const urlTable: Map<number, string>;
+ * function resolveLink(link: LinkAttributes): string | null | undefined {
+ *   if (link.urlId !== undefined) return urlTable.get(link.urlId) ?? null;
+ *   if (link.nodeId !== undefined) return `/content/view/full/${link.nodeId}`;
+ *   return undefined; // use href as it is
+ * }
+ * const html = toHtml(doc, { resolveLink });
+ * ```
+ */
 export interface LinkAttributes {
   /** An address (href), when the link has one. */
   href?: string;
@@ -31,6 +67,23 @@ export interface LinkAttributes {
   className?: string;
 }
 
+/**
+ * The attributes of an embedded object (`<embed>` or `<embed-inline>`): `objectId` (`object_id`), `nodeId`
+ * (`node_id`), `view`, `size` (an image alias such as `medium`), `align`, `className` (`class`), and `raw`, every
+ * attribute as stored (`custom:...`, `id` ...).
+ *
+ * @example
+ * ```ts
+ * import { escapeHtml, toHtml, type EmbedAttributes } from '@exponentialcms/richtext';
+ *
+ * function renderEmbed(embed: EmbedAttributes, inline: boolean): string | null {
+ *   if (embed.objectId === undefined) return null;
+ *   const tag = inline ? 'span' : 'figure';
+ *   return `<${tag} class="embed ${escapeHtml(embed.size ?? 'medium')}" data-object="${embed.objectId}"></${tag}>`;
+ * }
+ * const html = toHtml(doc, { renderEmbed });
+ * ```
+ */
 export interface EmbedAttributes {
   objectId?: number;
   nodeId?: number;
@@ -42,6 +95,20 @@ export interface EmbedAttributes {
   raw: Record<string, string>;
 }
 
+/**
+ * A cell of a table: `header` (a `<th>`), `colspan` and `rowspan` (from `xhtml:colspan`/`colspan`,
+ * `xhtml:rowspan`/`rowspan`, digits only), `align`, and its `children`, which are blocks (a cell may hold
+ * paragraphs, lists, even tables).
+ *
+ * @example
+ * ```ts
+ * import type { Block, TableCell } from '@exponentialcms/richtext';
+ *
+ * function headerTexts(table: Extract<Block, { type: 'table' }>): number {
+ *   return table.rows.flat().filter((cell: TableCell) => cell.header).length;
+ * }
+ * ```
+ */
 export interface TableCell {
   header: boolean;
   colspan?: number;
@@ -50,6 +117,28 @@ export interface TableCell {
   children: Block[];
 }
 
+/**
+ * A node that stands on its own: `paragraph` (with `align`, `className`), `heading` (`level` 1 to 6, `anchor`),
+ * `list` (`ordered`, `items`: each item a list of blocks), `table` (`rows` of {@link TableCell}, `caption` from
+ * `custom:caption`, `className`), `literal` (preformatted `value`, `className`), a block `embed`, or a block `custom`
+ * tag (one that holds blocks, or an unknown element outside a paragraph).
+ *
+ * @example
+ * ```ts
+ * import type { Block } from '@exponentialcms/richtext';
+ *
+ * function outline(blocks: Block[]): string[] {
+ *   return blocks.flatMap((b) =>
+ *     b.type === 'heading'
+ *       ? ['#'.repeat(b.level) + ' ' + b.children.map((c) => (c.type === 'text' ? c.value : '')).join('')]
+ *       : b.type === 'custom'
+ *         ? outline(b.children)
+ *         : [],
+ *   );
+ * }
+ * outline(doc.children);
+ * ```
+ */
 export type Block =
   | { type: 'paragraph'; align?: string; className?: string; children: Inline[] }
   | { type: 'heading'; level: number; anchor?: string; children: Inline[] }
@@ -59,6 +148,18 @@ export type Block =
   | { type: 'embed'; inline: false; attributes: EmbedAttributes }
   | { type: 'custom'; name: string; inline: false; attributes: Record<string, string>; children: Block[] };
 
+/**
+ * The tree of a rich text: `{ type: 'document', children: Block[] }`. Plain data (JSON-serializable), so it can be
+ * cached, sent to a browser, or walked by your own renderer.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText, type RichTextDocument } from '@exponentialcms/richtext';
+ *
+ * const tree: RichTextDocument = parseRichText('<section><paragraph>Hello</paragraph></section>');
+ * JSON.stringify(tree); // '{"type":"document","children":[{"type":"paragraph","children":[{"type":"text","value":"Hello"}]}]}'
+ * ```
+ */
 export interface RichTextDocument {
   type: 'document';
   children: Block[];
@@ -243,7 +344,25 @@ function blocks(nodes: XmlNode[], depth: number): Block[] {
   return out;
 }
 
-/** The tree of a stored rich text (`RichText.xml`). An empty or missing text is an empty document. */
+/**
+ * The tree of a stored rich text (the field `xml` of the GraphQL type `RichText`). An empty, blank, `null` or
+ * `undefined` text is an empty document. Headings get their level from the nesting of `<section>`s (a `level`
+ * attribute wins), clamped to 1 to 6. Blocks inside a paragraph (a table, a list, an embed, a custom tag that holds
+ * blocks) are lifted out as blocks of their own, in order. Elements the tree has no node for are kept as `custom`.
+ *
+ * @param xml - The stored XML.
+ * @throws XmlParseError when the text is not XML the reader accepts.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText } from '@exponentialcms/richtext';
+ *
+ * const tree = parseRichText(
+ *   '<section><section><header>Title</header><paragraph>Text with <strong>bold</strong>.</paragraph></section></section>',
+ * );
+ * tree.children[0]; // { type: 'heading', level: 1, children: [{ type: 'text', value: 'Title' }] }
+ * ```
+ */
 export function parseRichText(xml: string | null | undefined): RichTextDocument {
   if (!xml || xml.trim() === '') {
     return { type: 'document', children: [] };

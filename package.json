@@ -2,7 +2,15 @@
   "name": "@exponentialcms/richtext",
   "version": "1.0.0",
   "description": "The rich text of Exponential CMS (ezxmltext) as a typed tree: parse the stored XML, render it to HTML, plain text or Markdown, with your own links and embeds.",
-  "keywords": ["exponential", "exponential-cms", "richtext", "ezxmltext", "xml", "markdown", "typescript"],
+  "keywords": [
+    "exponential",
+    "exponential-cms",
+    "richtext",
+    "ezxmltext",
+    "xml",
+    "markdown",
+    "typescript"
+  ],
   "homepage": "https://github.com/se7enxweb/exponentialcms-richtext#readme",
   "bugs": "https://github.com/se7enxweb/exponentialcms-richtext/issues",
   "repository": {
@@ -47,7 +55,10 @@
     "pretest": "node scripts/clean.mjs build-test && tsc -p tsconfig.test.json",
     "test": "node scripts/run-tests.mjs build-test/test",
     "prepare": "npm run build",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "docs:api": "node scripts/api-docs.mjs",
+    "docs:check": "node scripts/api-docs.mjs --check && node scripts/clean.mjs build-docs && node scripts/check-doc-blocks.mjs",
+    "examples": "node scripts/clean.mjs build-examples && tsc -p tsconfig.examples.json && node scripts/run-examples.mjs"
   },
   "publishConfig": {
     "access": "public"

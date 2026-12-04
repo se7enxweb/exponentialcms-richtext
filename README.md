@@ -1,43 +1,87 @@
 # @exponentialcms/richtext
 
-The rich text of [Exponential](https://github.com/se7enxweb/exponential) (the datatype ezxmltext) as a typed tree, and
-renderers to HTML, plain text and Markdown. No dependency; Node 20+, browsers, edge runtimes.
+The rich text of [Exponential](https://github.com/se7enxweb/exponential) (the datatype `ezxmltext`) as a typed tree,
+and renderers to safe HTML, Markdown and plain text, with your own links, embeds and custom tags. No dependencies, no
+DOM: Node.js 20+, browsers, edge runtimes, React Native.
 
-> Status: 1.0.0, not published yet.
+> Status: 1.0.0, not published to npm yet. Install from GitHub until then (see [installation](docs/installation.md)).
 
-The GraphQL API answers a rich text field as `RichText { html text xml excerpt }`. `html` is rendered by the site's
-templates and is the easiest choice for a page. Ask for `xml` when the front end renders the text itself: its own
-components for links, embedded images and custom tags, Markdown for an editor or an AI tool.
+## 30-second quick start
+
+```bash
+npm install @exponentialcms/richtext
+```
 
 ```ts
 import { parseRichText, toHtml, toMarkdown, toText } from '@exponentialcms/richtext';
 
-const doc = parseRichText(article.body.xml);
-const html = toHtml(doc, {
-  resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),   // url_id, node_id, object_id links
-  renderEmbed: (embed) => `<img src="/media/${embed.objectId}" alt="">`,       // your markup, escaped by you
-  headingOffset: 1,                                                           // the page has its own h1
+// the `xml` of a RichText field: { node(urlAlias: "...") { ... on ng_article { body { xml } } } }
+const tree = parseRichText(article.body.xml);
+
+const html = toHtml(tree, {
+  resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),  // links into the site
+  headingOffset: 1,                                                         // the page has its own h1
 });
-const markdown = toMarkdown(doc);
-const text = toText(doc);
+const markdown = toMarkdown(tree);
+const text = toText(tree);
 ```
 
-## The tree
+No site at hand? `npm run build && npm run examples` runs 13 examples on sample stored documents.
 
-Blocks: `paragraph` (with `align`), `heading` (level from the nesting of sections, `anchor`), `list` (`ordered`,
-`items`), `table` (`rows` of cells with `header`, `colspan`, `rowspan`; `caption`), `literal`, `embed`, `custom`.
-Inline: `text`, `strong`, `emphasis`, `link` (`href`, `urlId`, `nodeId`, `objectId`, remote ids, `anchor`,
-`target`, `title`), `anchor`, `break` (the lines of a paragraph), inline `embed`, inline `custom`.
-A tag the tree has no node for is kept as `custom` with its attributes, so nothing of a newer kernel is lost.
+## Features
 
-## Safety
+- **A typed tree** of the stored XML: paragraphs, headings (levels from section nesting), lists, tables (header
+  cells, spans, captions), literals, line breaks, links, anchors, embeds and custom tags, as discriminated unions.
+- **Nothing lost**: an element the tree does not know is kept as a `custom` node with its attributes.
+- **Safe HTML**: every text and attribute escaped, a fixed set of elements and attributes, link addresses filtered
+  (`http`, `https`, `mailto`, `tel`, paths; `javascript:` never, even hidden by control characters).
+- **Your links and embeds**: a link resolver for node, object and URL-table links; your markup for embedded objects
+  and custom tags.
+- **Markdown** (CommonMark with pipe tables) with escaping, for editors, search and AI tools.
+- **Plain text** for excerpts, meta descriptions and search indexes.
+- **A safe XML reader**: no DTD, no external entities, bounded nesting (256), typed `XmlParseError` with a position.
+- **Deterministic and pure**: no I/O, no state, the same input gives the same bytes.
 
-- Every text and attribute is escaped in HTML and Markdown.
-- Addresses are kept only for `http`, `https`, `mailto`, `tel` and relative paths; `javascript:`, `data:` and
-  protocol-relative addresses are dropped (the link keeps its text), also when control characters hide the scheme.
-- Links into the site (`url_id`, `node_id`, `object_id`) and embeds are rendered only through your resolvers.
-- The XML reader reads no DTD and no external entity.
+## Compatibility
+
+| | Supported | Tested in CI |
+|---|---|---|
+| Node.js | 20, 22, 24 | yes |
+| Bun, Deno 2, Cloudflare Workers, Vercel / Netlify edge, browsers, React Native | current versions | no (pure ES2022, no platform API) |
+| TypeScript | 5.x (built with 5.9) | yes |
+| Module formats | ESM and CommonJS, both typed | yes (`npm pack --dry-run`) |
+| Exponential | the `ezxmltext` stored format, as `RichText.xml` of the GraphQL API (6.0 and later) | sample documents |
+
+## Documentation
+
+Start at **[docs/README.md](docs/README.md)**: reading paths for beginners, framework developers, operations and
+maintainers.
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | from the XML of a field to HTML |
+| [Installation](docs/installation.md) | npm, pnpm, Yarn, Bun, Deno; runtimes |
+| [Configuration](docs/configuration.md) | every option, with type, default and example |
+| [API reference](docs/api-reference.md) | every export, generated from the source |
+| [Element reference](docs/tree-reference.md) | every stored element, its node and its output |
+| [Renderers](docs/renderers.md) | exactly what each output writes |
+| [Security](docs/security.md) | the XSS model and your part |
+| [Errors](docs/errors.md), [Caching](docs/caching.md), [SSR/SSG/edge](docs/rendering-ssr-ssg-edge.md), [Languages](docs/i18n.md), [Testing](docs/testing.md), [Performance](docs/performance.md), [Authentication](docs/authentication.md) | guides |
+| [Exponential background](docs/exponential-background.md), [Stored format](docs/stored-format.md) | the server and its data |
+| [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md), [Glossary](docs/glossary.md) | help |
+| [Upgrading](docs/upgrading.md), [Maintainers](docs/maintainers.md) | policy and development |
+| [Examples](examples/README.md) | 13 runnable programs |
+
+## Development
+
+```bash
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build && npm run docs:check && npm run examples
+```
+
+See [docs/maintainers.md](docs/maintainers.md).
 
 ## License
 
 GNU General Public License v2.0 or (at your option) any later version. Copyright (C) Exponential Foundation and 7x.
+See [LICENSE](LICENSE).

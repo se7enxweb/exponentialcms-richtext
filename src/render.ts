@@ -6,6 +6,25 @@
 
 import type { Block, EmbedAttributes, Inline, LinkAttributes, RichTextDocument } from './tree.js';
 
+/**
+ * How {@link toHtml} and {@link toMarkdown} render the parts that need your knowledge of the site. Every option is
+ * optional. `resolveLink` and `headingOffset` apply to HTML and Markdown; `renderEmbed` and `renderCustom` to HTML
+ * only. {@link toText} takes no options.
+ *
+ * @example
+ * ```ts
+ * import { escapeHtml, toHtml, type RenderOptions } from '@exponentialcms/richtext';
+ *
+ * const options: RenderOptions = {
+ *   resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),
+ *   renderEmbed: (embed) => (embed.objectId ? `<img src="/image/${embed.objectId}/${escapeHtml(embed.size ?? 'medium')}" alt="">` : null),
+ *   renderCustom: (name, attributes, children, inline) =>
+ *     name === 'factbox' && !inline ? `<aside class="factbox"><h4>${escapeHtml(attributes['custom:title'] ?? '')}</h4>${children}</aside>` : children,
+ *   headingOffset: 1,
+ * };
+ * const html = toHtml(doc, options);
+ * ```
+ */
 export interface RenderOptions {
   /** The address of a link (href is used as it is when there is none). null: render the text without a link. */
   resolveLink?: (attributes: LinkAttributes) => string | null | undefined;
@@ -17,11 +36,40 @@ export interface RenderOptions {
   headingOffset?: number;
 }
 
+/**
+ * Escapes text for HTML content and double- or single-quoted attributes: `&`, `<`, `>`, `"` and `'`. Use it for
+ * everything you put into the strings `renderEmbed` and `renderCustom` return.
+ *
+ * @param text - Any text.
+ *
+ * @example
+ * ```ts
+ * import { escapeHtml } from '@exponentialcms/richtext';
+ *
+ * escapeHtml(`<a href="x">Tom's</a>`); // '&lt;a href=&quot;x&quot;&gt;Tom&#39;s&lt;/a&gt;'
+ * ```
+ */
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-/** An address that is safe in href: http(s), mailto, tel, a path, a query or an anchor; else null. */
+/**
+ * An address that is safe in `href`: `http:`, `https:`, `mailto:`, `tel:`, a path, a query or an anchor (any
+ * address without a scheme), returned trimmed; anything else gives `null`. Schemes hidden by spaces or control
+ * characters (`java\tscript:`) are found, and protocol-relative addresses (`//host`, `\\host`, `\/host`) are refused.
+ *
+ * @param href - The address.
+ *
+ * @example
+ * ```ts
+ * import { safeHref } from '@exponentialcms/richtext';
+ *
+ * safeHref('https://example.com/a');   // 'https://example.com/a'
+ * safeHref('/path?x=1#y');             // '/path?x=1#y'
+ * safeHref('javascript:alert(1)');     // null
+ * safeHref('//evil.example');          // null
+ * ```
+ */
 export function safeHref(href: string | null | undefined): string | null {
   if (!href) {
     return null;
@@ -130,7 +178,25 @@ function blockHtml(nodes: Block[], options: RenderOptions): string {
     .join('\n');
 }
 
-/** HTML of a document. */
+/**
+ * HTML of a document. Every text and attribute is escaped; link addresses pass {@link safeHref} (an unsafe or
+ * unresolved link keeps its text without `<a>`); `target="_blank"` gets `rel="noopener noreferrer"`; embeds and
+ * custom tags are rendered by your options (embeds are left out without `renderEmbed`). Blocks are joined with a
+ * newline.
+ *
+ * @param document - The tree.
+ * @param options - See {@link RenderOptions}.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText, toHtml } from '@exponentialcms/richtext';
+ *
+ * const html = toHtml(parseRichText(article.body.xml), {
+ *   resolveLink: (link) => (link.nodeId ? `/node/${link.nodeId}` : undefined),
+ *   headingOffset: 1,
+ * });
+ * ```
+ */
 export function toHtml(document: RichTextDocument, options: RenderOptions = {}): string {
   return blockHtml(document.children, options);
 }
@@ -182,7 +248,21 @@ function blockText(nodes: Block[]): string[] {
   return out.filter((line) => line !== '');
 }
 
-/** Plain text: a paragraph per block, parted by an empty line. */
+/**
+ * Plain text of a document: one paragraph per block, parted by an empty line; lines of a paragraph on their own
+ * lines; list items as `- item` or `1. item`; table rows with cells parted by tabs; embeds and anchors left out.
+ * Nothing is escaped: it is text, not HTML.
+ *
+ * @param document - The tree.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText, toText } from '@exponentialcms/richtext';
+ *
+ * toText(parseRichText('<section><paragraph>One &amp; <strong>two</strong></paragraph><paragraph>Three</paragraph></section>'));
+ * // 'One & two\n\nThree'
+ * ```
+ */
 export function toText(document: RichTextDocument): string {
   return blockText(document.children).join('\n\n');
 }
@@ -264,7 +344,24 @@ function blockMarkdown(nodes: Block[], options: RenderOptions, indent = ''): str
   return out.filter((block) => block.trim() !== '');
 }
 
-/** Markdown (CommonMark with pipe tables), for editors and AI tools. */
+/**
+ * Markdown (CommonMark with pipe tables) of a document, for editors, search indexes and AI tools. Text is escaped
+ * for Markdown (backslash, backtick, `*`, `_`, brackets, `<`, `>`, `#`, `|`, `!`, `~`, and line starts that look
+ * like lists or headings); literals become fenced
+ * code blocks; embeds and anchors are left out; custom tags keep their content. `resolveLink` and `headingOffset`
+ * apply as in HTML.
+ *
+ * @param document - The tree.
+ * @param options - `resolveLink`, `headingOffset`.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText, toMarkdown } from '@exponentialcms/richtext';
+ *
+ * toMarkdown(parseRichText('<section><section><header>Hi</header><paragraph>A <emphasize>b</emphasize></paragraph></section></section>'));
+ * // '# Hi\n\nA *b*'
+ * ```
+ */
 export function toMarkdown(document: RichTextDocument, options: RenderOptions = {}): string {
   return blockMarkdown(document.children, options).join('\n\n');
 }

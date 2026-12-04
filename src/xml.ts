@@ -4,6 +4,21 @@
  * comments and processing instructions skipped. No DTD, no external entities: nothing is ever fetched.
  */
 
+/**
+ * An element of the XML reader: its `name` as written (namespaced names such as `custom:size` kept whole), its
+ * `attributes` (values decoded, in an object without a prototype, so `__proto__` is an ordinary attribute) and its
+ * `children`.
+ *
+ * @example
+ * ```ts
+ * import { parseXml, type XmlElement } from '@exponentialcms/richtext';
+ *
+ * const root: XmlElement = parseXml('<paragraph align="center">Hi</paragraph>');
+ * root.name;                  // 'paragraph'
+ * root.attributes['align'];   // 'center'
+ * root.children;              // [{ type: 'text', value: 'Hi' }]
+ * ```
+ */
 export interface XmlElement {
   type: 'element';
   name: string;
@@ -11,13 +26,55 @@ export interface XmlElement {
   children: XmlNode[];
 }
 
+/**
+ * A text node of the XML reader: entities and character references already decoded, CDATA included as text.
+ * Adjacent text (text, CDATA, text around a comment) is merged into one node.
+ *
+ * @example
+ * ```ts
+ * import { parseXml, type XmlText } from '@exponentialcms/richtext';
+ *
+ * const text = parseXml('<p>a &amp; <![CDATA[<b>]]></p>').children[0] as XmlText;
+ * text.value; // 'a & <b>'
+ * ```
+ */
 export interface XmlText {
   type: 'text';
   value: string;
 }
 
+/**
+ * A node of the XML reader: an element or a text.
+ *
+ * @example
+ * ```ts
+ * import { parseXml, type XmlNode } from '@exponentialcms/richtext';
+ *
+ * function textOf(node: XmlNode): string {
+ *   return node.type === 'text' ? node.value : node.children.map(textOf).join('');
+ * }
+ * textOf(parseXml('<p>One <strong>two</strong></p>')); // 'One two'
+ * ```
+ */
 export type XmlNode = XmlElement | XmlText;
 
+/**
+ * Thrown by {@link parseXml} (and so by `parseRichText`) for a text it does not read: a tag that is not closed or
+ * does not match, an unquoted or unclosed attribute, a DTD or `<!` declaration, an unclosed comment, CDATA or
+ * processing instruction, nesting deeper than {@link MAX_DEPTH}, or not exactly one root element. `position` is the
+ * character offset where reading stopped; the message ends with `at <position>`.
+ *
+ * @example
+ * ```ts
+ * import { parseRichText, XmlParseError } from '@exponentialcms/richtext';
+ *
+ * try {
+ *   parseRichText('<section><paragraph>open');
+ * } catch (error) {
+ *   if (error instanceof XmlParseError) console.warn('broken rich text at', error.position, error.message);
+ * }
+ * ```
+ */
 export class XmlParseError extends Error {
   readonly position: number;
 
@@ -30,6 +87,21 @@ export class XmlParseError extends Error {
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
+/**
+ * Decodes the five predefined XML entities (`&amp; &lt; &gt; &quot; &apos;`) and decimal or hexadecimal character
+ * references. Anything else (an unknown name such as `&nbsp;`, a reference to 0 or beyond U+10FFFF) is left as written.
+ *
+ * @param text - Text with entities.
+ *
+ * @example
+ * ```ts
+ * import { decodeEntities } from '@exponentialcms/richtext';
+ *
+ * decodeEntities('a &lt; b &amp;&amp; c');  // 'a < b && c'
+ * decodeEntities('&#65;&#x42;');             // 'AB'
+ * decodeEntities('&nbsp;&#0;');              // '&nbsp;&#0;' (left as written)
+ * ```
+ */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (whole, ref: string) => {
     if (ref.startsWith('#x')) {
@@ -46,10 +118,43 @@ export function decodeEntities(text: string): string {
 
 const NAME = /^[A-Za-z_][\w.:-]*/;
 
-/** The deepest nesting read: the tree and its renderers recurse, so a hostile document cannot exhaust the stack. */
+/**
+ * The deepest element nesting the XML reader accepts: 256. The tree and the renderers recurse, so a hostile
+ * document cannot exhaust the stack; a deeper document throws {@link XmlParseError}.
+ *
+ * @example
+ * ```ts
+ * import { MAX_DEPTH, parseXml, XmlParseError } from '@exponentialcms/richtext';
+ *
+ * const tooDeep = '<a>'.repeat(MAX_DEPTH + 10) + '</a>'.repeat(MAX_DEPTH + 10);
+ * try {
+ *   parseXml(tooDeep);
+ * } catch (error) {
+ *   console.log(error instanceof XmlParseError); // true
+ * }
+ * ```
+ */
 export const MAX_DEPTH = 256;
 
-/** Parses a document (or a fragment with one root); returns the root element. */
+/**
+ * Parses an XML document, or a fragment with one root, and returns the root element. A small reader made for the
+ * stored rich text: elements, attributes (single or double quotes), text, the five entities and character
+ * references, CDATA as text; comments and processing instructions (`<?xml ...?>`) are skipped. It reads no DTD and no
+ * external entity, so it never fetches anything. Whitespace between elements is kept as text nodes.
+ *
+ * @param xml - The XML text.
+ * @returns The single root element.
+ * @throws XmlParseError for anything it does not read (see {@link XmlParseError}).
+ *
+ * @example
+ * ```ts
+ * import { parseXml } from '@exponentialcms/richtext';
+ *
+ * const root = parseXml('<?xml version="1.0"?><section><paragraph>Hi</paragraph></section>');
+ * root.name;                     // 'section'
+ * root.children[0]?.type;        // 'element'
+ * ```
+ */
 export function parseXml(xml: string): XmlElement {
   const root: XmlElement = { type: 'element', name: '#document', attributes: {}, children: [] };
   const stack: XmlElement[] = [root];
