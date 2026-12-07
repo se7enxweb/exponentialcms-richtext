@@ -22,9 +22,9 @@ npm install @exponentialcms/richtext
 The package has **no runtime dependencies** and needs no other `@exponentialcms/*` package. To fetch the XML from a
 site you will usually also install `@exponentialcms/client`, but any GraphQL client works.
 
-### Before the first npm release
+### From GitHub
 
-Until 1.0.0 is on the npm registry, install from GitHub. The package builds itself on install (`prepare`):
+To try a commit that is not released, install from GitHub. The package builds itself on install (`prepare`):
 
 ```bash
 npm install github:se7enxweb/exponentialcms-richtext
@@ -39,15 +39,17 @@ Pin a commit for reproducible builds: `github:se7enxweb/exponentialcms-richtext#
 
 | Runtime | Version | Tested in CI | Notes |
 |---|---|---|---|
-| Node.js | 20, 22, 24 | yes, every push | |
-| Bun | current | no | pure JavaScript, no platform API |
-| Deno | 2.x | no | `import { parseRichText } from 'npm:@exponentialcms/richtext'` |
-| Cloudflare Workers, Vercel / Netlify edge, Deno Deploy | current | no | no Node API, no `DOMParser` needed |
+| Node.js | 20, 22, 24 | yes, every push | unit tests, docs, examples; runtime cases on 22 |
+| Bun | 1.x | yes, every push | the runtime cases (test/runtime/cases.mjs) |
+| Deno | 2.x | yes, every push | the runtime cases; `import { parseRichText } from 'npm:@exponentialcms/richtext'` |
+| Cloudflare Workers (workerd) | current | yes, every push | the runtime cases, through Miniflare |
+| Vercel / Netlify edge, Deno Deploy | current | no | no Node API, no `DOMParser` needed |
 | Browsers | current Chrome, Edge, Firefox, Safari | no | |
 | React Native / Expo | current | no | |
 
-"No" means: the package is pure string processing with no platform API at all (not even `fetch` or `DOMParser`),
-so it runs wherever modern JavaScript (ES2022) runs, but CI does not run there. Report a problem as a bug.
+The runtime cases parse, render and escape the same sample documents in each runtime and compare the output. "No"
+means: the package is pure string processing with no platform API at all (not even `fetch` or `DOMParser`), so it
+runs wherever modern JavaScript (ES2022) runs, but CI does not run there. Report a problem as a bug.
 
 ## Module formats
 

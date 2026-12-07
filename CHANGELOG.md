@@ -5,6 +5,11 @@
 The first release on npm. The GitHub tag v1.0.0 marks an earlier state of this work and was never published
 to npm; everything since the start of the package is listed here.
 
+- Added: Runtime cases (test/runtime/cases.mjs) that parse, render, escape and filter addresses in Node.js, Bun,
+  Deno and Cloudflare Workers (workerd), and check that every runtime writes the same bytes; CI runs them in all four.
+- Updated: The README follows the standard layout of the @exponentialcms packages (install, quick start, API
+  reference, configuration, errors, runtime compatibility, security, related packages), and the compatibility tables
+  say which runtimes CI really tests. The release gates now fail the CI run.
 - Updated: The license expression is `MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later`, in that order everywhere.
   LICENSING.md explains the choice, the texts are in the root (LICENSE-*) and in LICENSES/ with REUSE.toml, so
   GitHub and npm both detect the licenses.
