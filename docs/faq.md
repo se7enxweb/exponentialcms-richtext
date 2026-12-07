@@ -47,4 +47,4 @@ The tree has `className`; the built-in HTML renderer does not write stored class
 for custom tags, or render the tree yourself.
 
 **Is it free?**
-Yes: GNU GPL v2.0 or later, GNU LGPL v2.1 or later, or MIT, at your choice (see [LICENSE](../LICENSE)).
+Yes: MIT, GNU LGPL v2.1 or later, or GNU GPL v2.0 or later, at your choice (see [LICENSING.md](../LICENSING.md)).
