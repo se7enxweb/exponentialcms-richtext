@@ -5,6 +5,8 @@
 The first release on npm. The GitHub tag v1.0.0 marks an earlier state of this work and was never published
 to npm; everything since the start of the package is listed here.
 
+- Updated: `toHtml()` and `toMarkdown()` keep every heading at a valid level: a `headingOffset` that is NaN or infinite counts
+  as 0 and a fraction is cut to its whole part (it wrote `<hNaN>` before).
 - Added: Runtime cases (test/runtime/cases.mjs) that parse, render, escape and filter addresses in Node.js, Bun,
   Deno and Cloudflare Workers (workerd), and check that every runtime writes the same bytes; CI runs them in all four.
 - Updated: The README follows the standard layout of the @exponentialcms packages (install, quick start, API

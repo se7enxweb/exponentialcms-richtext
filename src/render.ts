@@ -70,6 +70,14 @@ export interface RichTextLink {
   anchor?: string | null;
 }
 
+/** The level of a heading after the offset, from 1 to 6. An offset that is not a finite number counts as 0 and a
+ * fraction is cut to its whole part, so no option can produce `<hNaN>` or `<h2.5>`. */
+function headingLevel(level: number, offset: number | undefined): number {
+  const shift = typeof offset === 'number' && Number.isFinite(offset) ? Math.trunc(offset) : 0;
+  const base = Number.isFinite(level) ? Math.trunc(level) : 1;
+  return Math.min(6, Math.max(1, base + shift));
+}
+
 /**
  * The address of a link from the list of the GraphQL API (`RichText.links`), found by what the link names, in the
  * order the server resolves it: `urlId`, `nodeId`, `objectId`, `nodeRemoteId`, `objectRemoteId`. An entry with the
@@ -92,6 +100,7 @@ export interface RichTextLink {
  * hrefFromLinks({ nodeId: 99 }, links);  // undefined
  * ```
  */
+
 export function hrefFromLinks(attributes: LinkAttributes, links: readonly RichTextLink[] | null | undefined): string | null | undefined {
   if (!links || links.length === 0) {
     return undefined;
@@ -243,7 +252,7 @@ function blockHtml(nodes: Block[], options: RenderOptions): string {
           return `<p${align}>${inlineHtml(node.children, options)}</p>`;
         }
         case 'heading': {
-          const level = Math.min(6, Math.max(1, node.level + (options.headingOffset ?? 0)));
+          const level = headingLevel(node.level, options.headingOffset);
           const id = node.anchor ? ` id="${escapeHtml(node.anchor)}"` : '';
           return `<h${level}${id}>${inlineHtml(node.children, options)}</h${level}>`;
         }
@@ -408,7 +417,7 @@ function blockMarkdown(nodes: Block[], options: RenderOptions, indent = ''): str
         out.push(indent + inlineMarkdown(node.children, options));
         break;
       case 'heading':
-        out.push(`${'#'.repeat(Math.min(6, Math.max(1, node.level + (options.headingOffset ?? 0))))} ${inlineMarkdown(node.children, options)}`);
+        out.push(`${'#'.repeat(headingLevel(node.level, options.headingOffset))} ${inlineMarkdown(node.children, options)}`);
         break;
       case 'list':
         out.push(

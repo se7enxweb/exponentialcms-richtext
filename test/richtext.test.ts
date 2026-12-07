@@ -143,3 +143,14 @@ test('toHtml and toMarkdown take link addresses from links when no resolveLink g
   assert.equal(toMarkdown(doc, { links: answered }), '[site](https://exponential.earth/?a=1&b=2) [team](https://example.com/en/news#team) secret bad unknown [plain](/plain)');
   assert.equal(toHtml(doc), '<p>site team secret bad unknown <a href="/plain">plain</a></p>', 'without links nothing changes');
 });
+
+test('a headingOffset that is not a whole finite number never makes an invalid heading', () => {
+  const doc = parseRichText('<section><section><header>Title</header></section></section>');
+  for (const headingOffset of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assert.match(toHtml(doc, { headingOffset }), /<h1>Title<\/h1>/);
+    assert.match(toMarkdown(doc, { headingOffset }), /^# Title/m);
+  }
+  assert.match(toHtml(doc, { headingOffset: 1.7 }), /<h2>Title<\/h2>/);
+  assert.match(toHtml(doc, { headingOffset: 9 }), /<h6>Title<\/h6>/);
+  assert.match(toHtml(doc, { headingOffset: -9 }), /<h1>Title<\/h1>/);
+});
