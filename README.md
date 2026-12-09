@@ -16,9 +16,6 @@ React Native.
 npm i @exponentialcms/richtext
 ```
 
-> Not on npm yet: until the first release, install it from GitHub with
-> `npm i github:se7enxweb/exponentialcms-richtext` (see [installation](docs/installation.md)).
-
 No peer dependencies and no runtime dependencies. It reads the `xml` (and optionally `links`) of a `RichText` field,
 which any GraphQL client can fetch; [@exponentialcms/client](https://github.com/se7enxweb/exponentialcms-client) is
 the usual one.
